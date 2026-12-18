@@ -1,0 +1,155 @@
+
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="theme-color" content="#1677df">
+  <title>My Chats 💙</title>
+  <style>
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: Arial, sans-serif;
+      background: #f4f7fb;
+      color: #172b4d;
+    }
+    header {
+      background: #1677df;
+      color: white;
+      padding: 18px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      position: sticky;
+      top: 0;
+    }
+    header h2 { margin: 0; }
+    main { padding: 16px; padding-bottom: 90px; }
+    .page { display: none; }
+    .page.active { display: block; }
+    .welcome {
+      background: white;
+      padding: 22px;
+      border-radius: 16px;
+      margin-bottom: 18px;
+    }
+    .welcome h2 { color: #1677df; }
+    .item {
+      background: white;
+      padding: 16px;
+      border-radius: 13px;
+      margin-bottom: 12px;
+    }
+    .item p { color: #68778b; }
+    nav {
+      position: fixed;
+      bottom: 0;
+      left: 0;
+      right: 0;
+      display: flex;
+      justify-content: space-around;
+      background: white;
+      border-top: 1px solid #e1e8f0;
+      padding: 10px 2px;
+      padding-bottom: max(10px, env(safe-area-inset-bottom));
+    }
+    nav button {
+      border: 0;
+      background: transparent;
+      color: #65758b;
+      font-size: 11px;
+      padding: 8px 4px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 5px;
+    }
+    nav button span { font-size: 20px; }
+    nav button.active { color: #1677df; font-weight: bold; }
+  </style>
+</head>
+<body>
+  <header>
+    <h2>My Chats 💙</h2>
+    <span>📷</span>
+  </header>
+
+  <main>
+    <section id="chats" class="page active">
+      <div class="welcome">
+        <h2>Bienvenue sur My Chats 💙</h2>
+        <p>Connecte-toi, partage et rencontre ta communauté.</p>
+      </div>
+      <h3>Discussions</h3>
+      <div class="item">
+        <strong>💬 Tes conversations</strong>
+        <p>Tes discussions apparaîtront ici.</p>
+      </div>
+    </section>
+
+    <section id="community" class="page">
+      <h2>Communauté 👥</h2>
+      <div class="item">
+        Découvre les membres de My Chats.
+      </div>
+    </section>
+
+    <section id="publish" class="page">
+      <h2>Publications 📸</h2>
+      <div class="item">
+        Les publications de photos et vidéos arriveront ici.
+      </div>
+    </section>
+
+    <section id="stories" class="page">
+      <h2>Stories 🔵</h2>
+      <div class="item">
+        Découvre les stories de tes amis.
+      </div>
+    </section>
+
+    <section id="profile" class="page">
+      <h2>Mon profil 👤</h2>
+      <div class="item">
+        Ton profil personnel apparaîtra ici.
+      </div>
+    </section>
+  </main>
+
+  <nav>
+    <button class="active" onclick="showPage('chats',this)">
+      <span>💬</span>Chats
+    </button>
+    <button onclick="showPage('community',this)">
+      <span>👥</span>Membres
+    </button>
+    <button onclick="showPage('publish',this)">
+      <span>➕</span>Publier
+    </button>
+    <button onclick="showPage('stories',this)">
+      <span>⭕</span>Stories
+    </button>
+    <button onclick="showPage('profile',this)">
+      <span>👤</span>Profil
+    </button>
+  </nav>
+
+  <script>
+    function showPage(id, button) {
+      document.querySelectorAll('.page').forEach(page => {
+        page.classList.remove('active');
+      });
+
+      document.getElementById(id).classList.add('active');
+
+      document.querySelectorAll('nav button').forEach(btn => {
+        btn.classList.remove('active');
+      });
+
+      button.classList.add('active');
+      window.scrollTo(0, 0);
+    }
+  </script>
+</body>
+</html>
