@@ -1,155 +1,272 @@
-
-<!DOCTYPE html>
-<html lang="fr">
-<head>
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <meta name="theme-color" content="#1677df">
-  <title>My Chats 💙</title>
-  <style>
-    * { box-sizing: border-box; }
-    body {
-      margin: 0;
-      font-family: Arial, sans-serif;
-      background: #f4f7fb;
-      color: #172b4d;
-    }
-    header {
-      background: #1677df;
-      color: white;
-      padding: 18px;
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      position: sticky;
-      top: 0;
-    }
-    header h2 { margin: 0; }
-    main { padding: 16px; padding-bottom: 90px; }
-    .page { display: none; }
-    .page.active { display: block; }
-    .welcome {
-      background: white;
-      padding: 22px;
-      border-radius: 16px;
-      margin-bottom: 18px;
-    }
-    .welcome h2 { color: #1677df; }
-    .item {
-      background: white;
-      padding: 16px;
-      border-radius: 13px;
-      margin-bottom: 12px;
-    }
-    .item p { color: #68778b; }
-    nav {
-      position: fixed;
-      bottom: 0;
-      left: 0;
-      right: 0;
-      display: flex;
-      justify-content: space-around;
-      background: white;
-      border-top: 1px solid #e1e8f0;
-      padding: 10px 2px;
-      padding-bottom: max(10px, env(safe-area-inset-bottom));
-    }
-    nav button {
-      border: 0;
-      background: transparent;
-      color: #65758b;
-      font-size: 11px;
-      padding: 8px 4px;
-      display: flex;
-      flex-direction: column;
-      align-items: center;
-      gap: 5px;
-    }
-    nav button span { font-size: 20px; }
-    nav button.active { color: #1677df; font-weight: bold; }
-  </style>
-</head>
-<body>
-  <header>
-    <h2>My Chats 💙</h2>
-    <span>📷</span>
-  </header>
-
-  <main>
-    <section id="chats" class="page active">
-      <div class="welcome">
-        <h2>Bienvenue sur My Chats 💙</h2>
-        <p>Connecte-toi, partage et rencontre ta communauté.</p>
-      </div>
-      <h3>Discussions</h3>
-      <div class="item">
-        <strong>💬 Tes conversations</strong>
-        <p>Tes discussions apparaîtront ici.</p>
-      </div>
-    </section>
-
-    <section id="community" class="page">
-      <h2>Communauté 👥</h2>
-      <div class="item">
-        Découvre les membres de My Chats.
-      </div>
-    </section>
-
-    <section id="publish" class="page">
-      <h2>Publications 📸</h2>
-      <div class="item">
-        Les publications de photos et vidéos arriveront ici.
-      </div>
-    </section>
-
-    <section id="stories" class="page">
-      <h2>Stories 🔵</h2>
-      <div class="item">
-        Découvre les stories de tes amis.
-      </div>
-    </section>
-
-    <section id="profile" class="page">
-      <h2>Mon profil 👤</h2>
-      <div class="item">
-        Ton profil personnel apparaîtra ici.
-      </div>
-    </section>
-  </main>
-
-  <nav>
-    <button class="active" onclick="showPage('chats',this)">
-      <span>💬</span>Chats
-    </button>
-    <button onclick="showPage('community',this)">
-      <span>👥</span>Membres
-    </button>
-    <button onclick="showPage('publish',this)">
-      <span>➕</span>Publier
-    </button>
-    <button onclick="showPage('stories',this)">
-      <span>⭕</span>Stories
-    </button>
-    <button onclick="showPage('profile',this)">
-      <span>👤</span>Profil
-    </button>
-  </nav>
-
-  <script>
-    function showPage(id, button) {
-      document.querySelectorAll('.page').forEach(page => {
-        page.classList.remove('active');
-      });
-
-      document.getElementById(id).classList.add('active');
-
-      document.querySelectorAll('nav button').forEach(btn => {
-        btn.classList.remove('active');
-      });
-
-      button.classList.add('active');
-      window.scrollTo(0, 0);
-    }
-  </script>
-</body>
-</html>
+‎<!DOCTYPE html>
+‎<html lang="fr">
+‎<head>
+‎  <meta charset="UTF-8">
+‎  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+‎  <meta name="theme-color" content="#1677df">
+‎  <title>My Chats 💙</title>
+‎  <style>
+‎    :root {
+‎      --blue: #1677df;
+‎      --blue-dark: #075bb8;
+‎      --blue-soft: #eaf4ff;
+‎      --bg: #f3f7fc;
+‎      --text: #172b4d;
+‎      --muted: #718096;
+‎      --line: #e6edf5;
+‎      --white: #fff;
+‎      --shadow: 0 8px 28px rgba(28, 73, 125, .08);
+‎    }
+‎    * { box-sizing: border-box; }
+‎    body {
+‎      margin: 0;
+‎      background: var(--bg);
+‎      color: var(--text);
+‎      font-family: Arial, Helvetica, sans-serif;
+‎      -webkit-font-smoothing: antialiased;
+‎    }
+‎    button, input { font: inherit; }
+‎    button { cursor: pointer; }
+‎    .app-shell { min-height: 100vh; max-width: 760px; margin: 0 auto; background: var(--bg); }
+‎    .topbar {
+‎      position: sticky; top: 0; z-index: 10;
+‎      min-height: 68px; padding: 12px 18px;
+‎      display: flex; align-items: center; justify-content: space-between;
+‎      color: white; background: var(--blue);
+‎      box-shadow: 0 3px 12px rgba(22,119,223,.18);
+‎    }
+‎    .brand { display: flex; align-items: center; gap: 10px; }
+‎    .brand-mark {
+‎      width: 40px; height: 40px; border-radius: 14px;
+‎      display: grid; place-items: center; background: rgba(255,255,255,.18);
+‎      font-size: 21px;
+‎    }
+‎    .brand h1 { margin: 0; font-size: 20px; letter-spacing: -.4px; }
+‎    .top-actions { display: flex; gap: 8px; }
+‎    .icon-button {
+‎      border: 0; color: white; background: rgba(255,255,255,.15);
+‎      width: 40px; height: 40px; border-radius: 13px; font-size: 19px;
+‎    }
+‎    main { padding: 18px 15px 100px; }
+‎    .page { display: none; animation: appear .18s ease-out; }
+‎    .page.active { display: block; }
+‎    @keyframes appear { from { opacity: .5; transform: translateY(4px); } to { opacity: 1; transform: none; } }
+‎    .page-heading { display:flex; align-items:center; justify-content:space-between; gap:12px; margin: 3px 2px 15px; }
+‎    .page-heading h2 { margin:0; font-size:23px; letter-spacing:-.5px; }
+‎    .subheading { color:var(--muted); margin:6px 2px 15px; font-size:14px; line-height:1.45; }
+‎    .search-wrap {
+‎      display:flex; align-items:center; gap:10px; padding:0 14px;
+‎      height:48px; border:1px solid var(--line); border-radius:15px;
+‎      background:white; box-shadow:0 3px 12px rgba(28,73,125,.035);
+‎      margin-bottom:17px;
+‎    }
+‎    .search-wrap span { font-size:17px; color:var(--muted); }
+‎    .search-wrap input { width:100%; border:0; outline:0; background:transparent; color:var(--text); font-size:14px; }
+‎    .section-label { margin: 18px 3px 10px; color:var(--muted); font-size:12px; font-weight:700; text-transform:uppercase; letter-spacing:.7px; }
+‎    .chat-list { display:flex; flex-direction:column; gap:9px; }
+‎    .empty-card, .placeholder-card {
+‎      background:white; border:1px solid var(--line); border-radius:18px;
+‎      padding:23px 18px; text-align:center; box-shadow:var(--shadow);
+‎    }
+‎    .empty-icon {
+‎      margin:0 auto 12px; width:58px; height:58px; display:grid; place-items:center;
+‎      border-radius:20px; background:var(--blue-soft); font-size:27px;
+‎    }
+‎    .empty-card h3, .placeholder-card h3 { margin:0 0 7px; font-size:17px; }
+‎    .empty-card p, .placeholder-card p { margin:0; color:var(--muted); font-size:13px; line-height:1.55; }
+‎    .primary-button {
+‎      border:0; border-radius:13px; background:var(--blue); color:white;
+‎      padding:12px 17px; font-size:14px; font-weight:700; margin-top:16px;
+‎      box-shadow:0 5px 13px rgba(22,119,223,.2);
+‎    }
+‎    .primary-button:active, .icon-button:active, nav button:active { transform:scale(.97); }
+‎    .quick-note {
+‎      display:flex; gap:11px; align-items:flex-start; padding:14px;
+‎      margin-top:14px; background:#edf6ff; border:1px solid #d9eaff;
+‎      border-radius:15px; color:#315b87; font-size:12px; line-height:1.5;
+‎    }
+‎    .quick-note strong { display:block; color:#174f8d; margin-bottom:2px; }
+‎    .profile-card { background:white; border:1px solid var(--line); border-radius:19px; padding:22px 17px; text-align:center; box-shadow:var(--shadow); }
+‎    .avatar-placeholder {
+‎      width:76px; height:76px; margin:0 auto 12px; display:grid; place-items:center;
+‎      border-radius:50%; color:var(--blue); background:var(--blue-soft); font-size:30px;
+‎      border:3px solid white; box-shadow:0 0 0 1px #d9eaff;
+‎    }
+‎    .profile-card h3 { margin:0 0 5px; font-size:18px; }
+‎    .profile-card p { margin:0; color:var(--muted); font-size:13px; }
+‎    .menu-list { margin-top:14px; display:flex; flex-direction:column; gap:9px; }
+‎    .menu-row {
+‎      width:100%; display:flex; align-items:center; gap:12px; text-align:left;
+‎      padding:15px; background:white; border:1px solid var(--line); border-radius:15px;
+‎      color:var(--text); font-size:14px;
+‎    }
+‎    .menu-row .menu-icon { width:34px; height:34px; border-radius:11px; display:grid; place-items:center; background:var(--blue-soft); }
+‎    .menu-row .arrow { margin-left:auto; color:#9aa8b8; }
+‎    .feature-grid { display:grid; grid-template-columns:1fr 1fr; gap:11px; }
+‎    .feature-tile { min-height:120px; padding:17px; border:1px solid var(--line); background:white; border-radius:17px; box-shadow:var(--shadow); }
+‎    .feature-tile .tile-icon { font-size:23px; margin-bottom:12px; }
+‎    .feature-tile strong { display:block; font-size:14px; margin-bottom:5px; }
+‎    .feature-tile small { color:var(--muted); line-height:1.4; }
+‎    nav {
+‎      position:fixed; z-index:20; bottom:0; left:50%; transform:translateX(-50%);
+‎      width:100%; max-width:760px; display:flex; justify-content:space-around;
+‎      padding:9px 5px calc(9px + env(safe-area-inset-bottom));
+‎      background:rgba(255,255,255,.97); border-top:1px solid var(--line);
+‎      box-shadow:0 -5px 18px rgba(28,73,125,.06); backdrop-filter:blur(12px);
+‎    }
+‎    nav button {
+‎      flex:1; min-width:0; border:0; background:transparent; color:#8391a4;
+‎      display:flex; flex-direction:column; align-items:center; justify-content:center;
+‎      gap:4px; padding:5px 2px; font-size:10px; font-weight:600;
+‎    }
+‎    nav button span { font-size:20px; line-height:1.1; }
+‎    nav button.active { color:var(--blue); }
+‎    nav button.active span { filter:drop-shadow(0 2px 3px rgba(22,119,223,.18)); }
+‎    .toast {
+‎      position:fixed; z-index:30; left:50%; bottom:90px; transform:translate(-50%,12px);
+‎      max-width:calc(100% - 32px); padding:11px 15px; border-radius:12px;
+‎      background:#173b63; color:white; font-size:13px; opacity:0; pointer-events:none;
+‎      transition:.2s; text-align:center; box-shadow:var(--shadow);
+‎    }
+‎    .toast.show { opacity:1; transform:translate(-50%,0); }
+‎    @media (min-width:600px) {
+‎      main { padding:24px 24px 105px; }
+‎      .topbar { padding-left:25px; padding-right:25px; }
+‎    }
+‎  </style>
+‎</head>
+‎<body>
+‎  <div class="app-shell">
+‎    <header class="topbar">
+‎      <div class="brand">
+‎        <div class="brand-mark">💬</div>
+‎        <h1>My Chats <span aria-hidden="true">💙</span></h1>
+‎      </div>
+‎      <div class="top-actions">
+‎        <button class="icon-button" type="button" aria-label="Rechercher" onclick="focusSearch()">⌕</button>
+‎        <button class="icon-button" type="button" aria-label="Aide Deboua" onclick="showToast('Deboua, ton guide, sera disponible dans une prochaine étape.')">❔</button>
+‎      </div>
+‎    </header>
+‎
+‎    <main>
+‎      <section id="chats" class="page active">
+‎        <div class="page-heading">
+‎          <div>
+‎            <h2>Discussions</h2>
+‎            <p class="subheading" style="margin-bottom:0">Retrouve tes conversations ici.</p>
+‎          </div>
+‎          <button class="icon-button" style="background:var(--blue-soft);color:var(--blue)" type="button" aria-label="Nouvelle discussion" onclick="goTo('community')">✎</button>
+‎        </div>
+‎        <label class="search-wrap">
+‎          <span>⌕</span>
+‎          <input id="chatSearch" type="search" placeholder="Rechercher une conversation..." oninput="filterChats()">
+‎        </label>
+‎        <div class="section-label">Messages</div>
+‎        <div id="chatList" class="chat-list">
+‎          <div class="empty-card" id="emptyChats">
+‎            <div class="empty-icon">💬</div>
+‎            <h3>Pas encore de discussion</h3>
+‎            <p>Quand tu commenceras à discuter avec un membre, ta conversation apparaîtra ici.</p>
+‎            <button class="primary-button" type="button" onclick="goTo('community')">Découvrir les membres</button>
+‎          </div>
+‎        </div>
+‎        <div class="quick-note">
+‎          <span>🔒</span>
+‎          <div><strong> tes conversations restent privées</strong>Cette interface sera reliée à tes discussions Supabase lors de l'étape de connexion des données.</div>
+‎        </div>
+‎      </section>
+‎
+‎      <section id="community" class="page">
+‎        <div class="page-heading"><h2>Communauté 👥</h2></div>
+‎        <p class="subheading">Découvre les membres de My Chats et commence une nouvelle discussion.</p>
+‎        <div class="placeholder-card">
+‎          <div class="empty-icon">🌍</div>
+‎          <h3>Les membres arriveront ici</h3>
+‎          <p>La liste des profils sera chargée depuis Supabase. Nous connecterons cette rubrique sans modifier les comptes existants.</p>
+‎        </div>
+‎      </section>
+‎
+‎      <section id="publish" class="page">
+‎        <div class="page-heading"><h2>Publications 📸</h2></div>
+‎        <p class="subheading">Partage tes moments avec la communauté.</p>
+‎        <div class="feature-grid">
+‎          <div class="feature-tile"><div class="tile-icon">📷</div><strong>Photo</strong><small>Publier une image avec un texte.</small></div>
+‎          <div class="feature-tile"><div class="tile-icon">🎥</div><strong>Vidéo</strong><small>Partager une vidéo avec les membres.</small></div>
+‎        </div>
+‎        <div class="quick-note"><span>ℹ️</span><div><strong>Fonction en préparation</strong>L'envoi et le stockage des médias seront ajoutés après la mise en place de la base des publications.</div></div>
+‎      </section>
+‎
+‎      <section id="stories" class="page">
+‎        <div class="page-heading"><h2>Stories 🔵</h2></div>
+‎        <p class="subheading">Les moments éphémères de tes amis.</p>
+‎        <div class="placeholder-card">
+‎          <div class="empty-icon">⭕</div>
+‎          <h3>Aucune story pour le moment</h3>
+‎          <p>La création et l'affichage des stories seront ajoutés dans une prochaine étape.</p>
+‎        </div>
+‎      </section>
+‎
+‎      <section id="profile" class="page">
+‎        <div class="page-heading"><h2>Mon profil 👤</h2></div>
+‎        <div class="profile-card">
+‎          <div class="avatar-placeholder">👤</div>
+‎          <h3>Mon compte</h3>
+‎          <p>Ton profil personnel My Chats</p>
+‎        </div>
+‎        <div class="menu-list">
+‎          <button class="menu-row" type="button" onclick="showToast('La modification du profil sera activée avec Supabase.')"><span class="menu-icon">✏️</span>Modifier mon profil <span class="arrow">›</span></button>
+‎          <button class="menu-row" type="button" onclick="showToast('Les paramètres du compte seront ajoutés dans une prochaine étape.')"><span class="menu-icon">⚙️</span>Paramètres <span class="arrow">›</span></button>
+‎          <button class="menu-row" type="button" onclick="showToast('La sécurité et le changement de mot de passe seront configurés ensuite.')"><span class="menu-icon">🔐</span>Sécurité et mot de passe <span class="arrow">›</span></button>
+‎        </div>
+‎      </section>
+‎    </main>
+‎
+‎    <nav aria-label="Navigation principale">
+‎      <button class="active" type="button" data-page="chats" onclick="showPage('chats',this)"><span>💬</span>Chats</button>
+‎      <button type="button" data-page="community" onclick="showPage('community',this)"><span>👥</span>Membres</button>
+‎      <button type="button" data-page="publish" onclick="showPage('publish',this)"><span>➕</span>Publier</button>
+‎      <button type="button" data-page="stories" onclick="showPage('stories',this)"><span>⭕</span>Stories</button>
+‎      <button type="button" data-page="profile" onclick="showPage('profile',this)"><span>👤</span>Profil</button>
+‎    </nav>
+‎    <div id="toast" class="toast" role="status" aria-live="polite"></div>
+‎  </div>
+‎
+‎  <script>
+‎    function showPage(id, button) {
+‎      const target = document.getElementById(id);
+‎      if (!target) return;
+‎      document.querySelectorAll('.page').forEach(page => page.classList.remove('active'));
+‎      target.classList.add('active');
+‎      document.querySelectorAll('nav button').forEach(btn => btn.classList.remove('active'));
+‎      const activeButton = button || document.querySelector('nav button[data-page="' + id + '"]');
+‎      if (activeButton) activeButton.classList.add('active');
+‎      window.scrollTo({ top: 0, behavior: 'smooth' });
+‎    }
+‎
+‎    function goTo(id) { showPage(id); }
+‎
+‎    function focusSearch() {
+‎      showPage('chats');
+‎      const search = document.getElementById('chatSearch');
+‎      if (search) search.focus();
+‎    }
+‎
+‎    function filterChats() {
+‎      const search = document.getElementById('chatSearch');
+‎      const empty = document.getElementById('emptyChats');
+‎      if (!search || !empty) return;
+‎      // La liste sera filtrable dès que les conversations Supabase seront connectées.
+‎      empty.style.display = 'block';
+‎    }
+‎
+‎    function showToast(message) {
+‎      const toast = document.getElementById('toast');
+‎      toast.textContent = message;
+‎      toast.classList.add('show');
+‎      window.clearTimeout(showToast.timer);
+‎      showToast.timer = window.setTimeout(() => toast.classList.remove('show'), 2800);
+‎    }
+‎  </script>
+‎</body>
+‎</html>
+‎
