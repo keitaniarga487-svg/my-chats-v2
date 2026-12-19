@@ -302,7 +302,676 @@
 ‎
 ‎<div id="toast" class="toast"></div>
 ‎
-‎<!-- LA PARTIE 2 SERA AJOUTÉE ICI -->
+‎
+<script>
+(() => {
+"use strict";
+
+const SUPABASE_URL = "https://dncfwitqufzkagtkgxmd.supabase.co";
+const SUPABASE_KEY = "sb_publishable_mtUMCiYMqscB7_-HUrJw5g_pf63oxRN";
+
+const db = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY, {
+  auth: {
+    persistSession: true,
+    autoRefreshToken: true,
+    detectSessionInUrl: true
+  }
+});
+
+let currentUser = null;
+let myProfile = null;
+let currentMatchId = null;
+let currentPartner = null;
+let membersCache = [];
+let chatsCache = [];
+
+const $ = id => document.getElementById(id);
+
+function toast(message) {
+  const el = $("toast");
+  if (!el) return;
+  el.textContent = message;
+  el.style.display = "block";
+  clearTimeout(toast.timer);
+  toast.timer = setTimeout(() => el.style.display = "none", 3500);
+}
+
+function safe(value) {
+  return String(value ?? "").replace(/[&<>"']/g, c => ({
+    "&":"&amp;", "<":"&lt;", ">":"&gt;",
+    '"':"&quot;", "'":"&#39;"
+  })[c]);
+}
+
+function initials(name) {
+  return String(name || "MC").trim().slice(0, 2).toUpperCase();
+}
+
+function avatarHTML(url, name) {
+  return url
+    ? `<div class="avatar"><img src="${safe(url)}" alt=""></div>`
+    : `<div class="avatar">${safe(initials(name))}</div>`;
+}
+
+function showPage(id) {
+  document.querySelectorAll("#mainApp > .page").forEach(p => {
+    p.classList.remove("active");
+  });
+
+  const target = $(id);
+  if (target) target.classList.add("active");
+
+  const nav = $("bottomNav");
+  const mainPages = ["chatsPage","communityPage","feedPage","profilePage"];
+
+  if (nav) {
+    nav.classList.toggle("hidden", !currentUser);
+    nav.querySelectorAll("button").forEach(btn => {
+      btn.classList.toggle("active", btn.dataset.page === id);
+    });
+  }
+}
+
+function showAuth(id) {
+  $("authPage").classList.remove("active");
+  $("signupPage").classList.remove("active");
+  $(id).classList.add("active");
+  $("mainApp").classList.remove("active");
+  $("bottomNav").classList.add("hidden");
+}
+
+async function loadMyProfile() {
+  if (!currentUser) return;
+
+  const { data, error } = await db
+    .from("profiles")
+    .select("*")
+    .eq("id", currentUser.id)
+    .maybeSingle();
+
+  if (error) {
+    console.error(error);
+    toast("Impossible de charger ton profil.");
+    return;
+  }
+
+  myProfile = data;
+  if (!data) {
+    toast("Profil non trouvé. Vérifie ton inscription.");
+    return;
+  }
+
+  $("profileUsername").textContent = data.username || "Mon profil";
+  $("profileCountry").textContent = data.country || "";
+  $("profileAvatar").innerHTML = data.avatar_url
+    ? `<img src="${safe(data.avatar_url)}" alt="Photo de profil">`
+    : safe(initials(data.username));
+
+  $("editUsername").value = data.username || "";
+  $("editCountry").value = data.country || "";
+  $("editGender").value = data.gender || "";
+  $("editBio").value = data.bio || "";
+  $("editAvatar").value = data.avatar_url || "";
+}
+
+async function loadMembers() {
+  if (!currentUser) return;
+
+  $("membersList").innerHTML = '<div class="empty">Chargement...</div>';
+
+  const { data, error } = await db
+    .from("profiles")
+    .select("id,username,country,gender,bio,avatar_url")
+    .neq("id", currentUser.id)
+    .order("created_at", { ascending: false });
+
+  if (error) {
+    console.error(error);
+    $("membersList").innerHTML =
+      '<div class="empty">Impossible de charger les membres.</div>';
+    return;
+  }
+
+  membersCache = data || [];
+  renderMembers(membersCache);
+}
+
+function renderMembers(members) {
+  if (!members.length) {
+    $("membersList").innerHTML =
+      '<div class="empty">Aucun autre membre pour le moment.</div>';
+    return;
+  }
+
+  $("membersList").innerHTML = members.map(member => `
+    <div class="member">
+      ${avatarHTML(member.avatar_url, member.username)}
+      <div class="member-info">
+        <strong>${safe(member.username)}</strong>
+        <p>${safe(member.country || "Pays non renseigné")} · ${safe(member.gender || "")}</p>
+      </div>
+      <button class="primary" data-chat="${safe(member.id)}">Discuter</button>
+      <button class="secondary" data-profile="${safe(member.id)}">Voir</button>
+    </div>
+  `).join("");
+
+  $("membersList").querySelectorAll("[data-chat]").forEach(btn => {
+    btn.addEventListener("click", () => startConversation(btn.dataset.chat));
+  });
+
+  $("membersList").querySelectorAll("[data-profile]").forEach(btn => {
+    btn.addEventListener("click", () => showPublicProfile(btn.dataset.profile));
+  });
+}
+
+async function showPublicProfile(userId) {
+  let profile;
+
+  if (userId === currentUser.id) {
+    profile = myProfile;
+  } else {
+    const { data, error } = await db
+      .from("profiles")
+      .select("id,username,country,gender,bio,avatar_url")
+      .eq("id", userId)
+      .maybeSingle();
+
+    if (error || !data) {
+      toast("Profil indisponible.");
+      return;
+    }
+    profile = data;
+  }
+
+  $("publicUsername").textContent = profile.username || "Membre";
+  $("publicCountry").textContent = profile.country || "";
+  $("publicBio").textContent = profile.bio || "Aucune biographie.";
+  $("publicAvatar").innerHTML = profile.avatar_url
+    ? `<img src="${safe(profile.avatar_url)}" alt="">`
+    : safe(initials(profile.username));
+
+  showPage("publicProfilePage");
+}
+
+async function loadChats() {
+  if (!currentUser) return;
+
+  $("chatsList").innerHTML = '<div class="empty">Chargement...</div>';
+
+  const { data, error } = await db
+    .from("matches")
+    .select("*")
+    .or(`user1.eq.${currentUser.id},user2.eq.${currentUser.id}`)
+    .order("created_at", { ascending: false });
+
+  if (error) {
+    console.error(error);
+    $("chatsList").innerHTML =
+      '<div class="empty">Impossible de charger les discussions.</div>';
+    return;
+  }
+
+  chatsCache = [];
+
+  for (const match of data || []) {
+    const partnerId = match.user1 === currentUser.id
+      ? match.user2 : match.user1;
+
+    const { data: profile } = await db
+      .from("profiles")
+      .select("id,username,avatar_url")
+      .eq("id", partnerId)
+      .maybeSingle();
+
+    const { data: lastMessages } = await db
+      .from("messages")
+      .select("content,created_at")
+      .eq("match_id", match.id)
+      .order("created_at", { ascending: false })
+      .limit(1);
+
+    chatsCache.push({
+      match,
+      profile,
+      last: lastMessages?.[0]
+    });
+  }
+
+  renderChats(chatsCache);
+}
+
+function renderChats(chats) {
+  if (!chats.length) {
+    $("chatsList").innerHTML =
+      '<div class="empty">Aucune discussion. Découvre les membres !</div>';
+    return;
+  }
+
+  $("chatsList").innerHTML = chats.map(item => `
+    <div class="chat-item" data-match="${safe(item.match.id)}">
+      ${avatarHTML(item.profile?.avatar_url, item.profile?.username)}
+      <div class="chat-info">
+        <strong>${safe(item.profile?.username || "Membre")}</strong>
+        <p>${safe(item.last?.content || "Commencez à discuter")}</p>
+      </div>
+    </div>
+  `).join("");
+
+  $("chatsList").querySelectorAll("[data-match]").forEach(el => {
+    el.addEventListener("click", () => {
+      const item = chats.find(x => x.match.id === el.dataset.match);
+      if (item) openConversation(item.match.id, item.profile);
+    });
+  });
+}
+
+async function startConversation(partnerId) {
+  if (!currentUser || !partnerId) return;
+
+  const { data: existing, error: searchError } = await db
+    .from("matches")
+    .select("*")
+    .or(
+      `and(user1.eq.${currentUser.id},user2.eq.${partnerId}),and(user1.eq.${partnerId},user2.eq.${currentUser.id})`
+    )
+    .limit(1);
+
+  if (searchError) {
+    console.error(searchError);
+    toast("Erreur lors de la recherche de discussion.");
+    return;
+  }
+
+  let match = existing?.[0];
+
+  if (!match) {
+    const { data, error } = await db
+      .from("matches")
+      .insert({
+        user1: currentUser.id,
+        user2: partnerId
+      })
+      .select()
+      .single();
+
+    if (error) {
+      console.error(error);
+      toast("Création impossible. Vérifie les droits INSERT de matches.");
+      return;
+    }
+    match = data;
+  }
+
+  const partner = membersCache.find(m => m.id === partnerId);
+  await openConversation(match.id, partner);
+}
+
+async function openConversation(matchId, partner) {
+  currentMatchId = matchId;
+  currentPartner = partner;
+
+  $("conversationName").textContent = partner?.username || "Discussion";
+  $("conversationAvatar").innerHTML = partner?.avatar_url
+    ? `<img src="${safe(partner.avatar_url)}" alt="">`
+    : safe(initials(partner?.username));
+
+  showPage("conversationPage");
+  await loadMessages();
+}
+
+async function loadMessages() {
+  if (!currentMatchId) return;
+
+  const { data, error } = await db
+    .from("messages")
+    .select("*")
+    .eq("match_id", currentMatchId)
+    .order("created_at", { ascending: true });
+
+  if (error) {
+    console.error(error);
+    $("messagesList").innerHTML =
+      '<div class="empty">Impossible de charger les messages.</div>';
+    return;
+  }
+
+  $("messagesList").innerHTML = (data || []).map(msg => `
+    <div class="bubble ${msg.sender_id === currentUser.id ? "mine" : ""}">
+      ${safe(msg.content || "")}
+      <small>${new Date(msg.created_at).toLocaleString("fr-FR")}</small>
+    </div>
+  `).join("");
+
+  $("messagesList").scrollTop = $("messagesList").scrollHeight;
+}
+
+async function sendMessage() {
+  const input = $("messageInput");
+  const content = input.value.trim();
+
+  if (!content || !currentMatchId) return;
+
+  $("sendMessageBtn").disabled = true;
+
+  const { error } = await db.from("messages").insert({
+    match_id: currentMatchId,
+    sender_id: currentUser.id,
+    content: content
+  });
+
+  $("sendMessageBtn").disabled = false;
+
+  if (error) {
+    console.error(error);
+    toast("Message non envoyé. Vérifie les autorisations.");
+    return;
+  }
+
+  input.value = "";
+  await loadMessages();
+}
+
+async function saveProfile() {
+  if (!currentUser) return;
+
+  let avatarUrl = $("editAvatar").value.trim();
+  const file = $("avatarFile").files[0];
+
+  if (file) {
+    const safeName = file.name.replace(/[^a-zA-Z0-9._-]/g, "_");
+    const path = `${currentUser.id}/${Date.now()}-${safeName}`;
+
+    const { error: uploadError } = await db.storage
+      .from("avatar")
+      .upload(path, file, { upsert: true });
+
+    if (uploadError) {
+      console.error(uploadError);
+      toast("Envoi photo impossible. Vérifie le bucket avatar et ses règles.");
+      return;
+    }
+
+    const { data: urlData } = db.storage
+      .from("avatar")
+      .getPublicUrl(path);
+
+    avatarUrl = urlData.publicUrl;
+  }
+
+  const updates = {
+    username: $("editUsername").value.trim(),
+    country: $("editCountry").value.trim(),
+    gender: $("editGender").value.trim(),
+    bio: $("editBio").value.trim(),
+    avatar_url: avatarUrl
+  };
+
+  if (!updates.username) {
+    toast("Le nom d'utilisateur est obligatoire.");
+    return;
+  }
+
+  const { error } = await db.from("profiles")
+    .update(updates)
+    .eq("id", currentUser.id);
+
+  if (error) {
+    console.error(error);
+    toast("Impossible d'enregistrer le profil.");
+    return;
+  }
+
+  myProfile = { ...myProfile, ...updates };
+  await loadMyProfile();
+  toast("Profil enregistré 💙");
+  showPage("profilePage");
+}
+
+async function changePassword() {
+  const password = $("newPassword").value;
+  const confirm = $("confirmPassword").value;
+
+  if (password.length < 6) {
+    toast("Le mot de passe doit contenir au moins 6 caractères.");
+    return;
+  }
+
+  if (password !== confirm) {
+    toast("Les mots de passe ne correspondent pas.");
+    return;
+  }
+
+  const { error } = await db.auth.updateUser({ password });
+
+  if (error) {
+    console.error(error);
+    toast("Impossible de changer le mot de passe.");
+    return;
+  }
+
+  $("newPassword").value = "";
+  $("confirmPassword").value = "";
+  toast("Mot de passe mis à jour 💙");
+  showPage("profilePage");
+}
+
+async function onSession(session) {
+  currentUser = session?.user || null;
+
+  $("authPage").classList.toggle("active", !currentUser);
+  $("signupPage").classList.remove("active");
+  $("mainApp").classList.toggle("active", !!currentUser);
+  $("bottomNav").classList.toggle("hidden", !currentUser);
+
+  if (!currentUser) return;
+
+  showPage("chatsPage");
+  await loadMyProfile();
+  await loadMembers();
+  await loadChats();
+}
+
+/* CONNEXION ET INSCRIPTION */
+
+$("loginBtn").addEventListener("click", async () => {
+  const email = $("loginEmail").value.trim();
+  const password = $("loginPassword").value;
+
+  if (!email || !password) {
+    toast("Remplis les deux champs.");
+    return;
+  }
+
+  $("loginBtn").disabled = true;
+  const { error } = await db.auth.signInWithPassword({ email, password });
+  $("loginBtn").disabled = false;
+
+  if (error) toast(error.message);
+});
+
+$("signupBtn").addEventListener("click", async () => {
+  const username = $("signupUsername").value.trim();
+  const email = $("signupEmail").value.trim();
+  const password = $("signupPassword").value;
+  const birthDate = $("signupBirthDate").value;
+
+  if (!username || !email || !password || !birthDate) {
+    toast("Remplis les champs obligatoires.");
+    return;
+  }
+
+  if (password.length < 6) {
+    toast("Mot de passe trop court.");
+    return;
+  }
+
+  const birth = new Date(birthDate + "T00:00:00");
+  const today = new Date();
+  let age = today.getFullYear() - birth.getFullYear();
+  const month = today.getMonth() - birth.getMonth();
+
+  if (month < 0 || (month === 0 && today.getDate() < birth.getDate())) age--;
+
+  if (isNaN(birth.getTime()) || birth > today || age < 18 || age > 120) {
+    toast("My Chats est réservé aux personnes de 18 à 120 ans.");
+    return;
+  }
+
+  $("signupBtn").disabled = true;
+
+  const { data, error } = await db.auth.signUp({
+    email,
+    password,
+    options: {
+      data: {
+        username,
+        birth_date: birthDate,
+        country: $("signupCountry").value.trim(),
+        gender: $("signupGender").value.trim()
+      }
+    }
+  });
+
+  $("signupBtn").disabled = false;
+
+  if (error) {
+    toast(error.message);
+    return;
+  }
+
+  if (data.session) {
+    toast("Compte créé !");
+  } else {
+    toast("Compte créé. Vérifie ton e-mail pour confirmer ton inscription.");
+  }
+});
+
+$("showSignupBtn").addEventListener("click", () => showAuth("signupPage"));
+$("backLoginBtn").addEventListener("click", () => showAuth("authPage"));
+
+/* NAVIGATION */
+
+$("bottomNav").querySelectorAll("[data-page]").forEach(btn => {
+  btn.addEventListener("click", async () => {
+    showPage(btn.dataset.page);
+
+    if (btn.dataset.page === "communityPage") await loadMembers();
+    if (btn.dataset.page === "chatsPage") await loadChats();
+  });
+});
+
+$("newChatBtn").addEventListener("click", async () => {
+  showPage("communityPage");
+  await loadMembers();
+});
+
+$("memberSearch").addEventListener("input", e => {
+  const q = e.target.value.toLowerCase();
+  renderMembers(membersCache.filter(m =>
+    (m.username || "").toLowerCase().includes(q) ||
+    (m.country || "").toLowerCase().includes(q)
+  ));
+});
+
+$("chatSearch").addEventListener("input", e => {
+  const q = e.target.value.toLowerCase();
+  renderChats(chatsCache.filter(c =>
+    (c.profile?.username || "").toLowerCase().includes(q)
+  ));
+});
+
+$("sendMessageBtn").addEventListener("click", sendMessage);
+$("messageInput").addEventListener("keydown", e => {
+  if (e.key === "Enter") sendMessage();
+});
+
+$("backChats").addEventListener("click", () => showPage("chatsPage"));
+
+/* PROFIL */
+
+$("editProfileBtn").addEventListener("click", () => showPage("editProfilePage"));
+$("editProfileMenu").addEventListener("click", () => showPage("editProfilePage"));
+$("backProfile").addEventListener("click", () => showPage("profilePage"));
+$("saveProfileBtn").addEventListener("click", saveProfile);
+
+$("myPublicProfileBtn").addEventListener("click", () =>
+  showPublicProfile(currentUser.id)
+);
+
+$("backPublicProfile").addEventListener("click", () => showPage("profilePage"));
+$("myPostsBtn").addEventListener("click", () => showPage("myPostsPage"));
+$("backMyPosts").addEventListener("click", () => showPage("profilePage"));
+
+/* PARAMÈTRES ET MOT DE PASSE */
+
+$("settingsBtn").addEventListener("click", () => showPage("settingsPage"));
+$("backSettings").addEventListener("click", () => showPage("profilePage"));
+$("passwordBtn").addEventListener("click", () => showPage("passwordPage"));
+$("backPassword").addEventListener("click", () => showPage("profilePage"));
+$("savePasswordBtn").addEventListener("click", changePassword);
+
+$("accountSettingsBtn").addEventListener("click", () =>
+  toast("Tes informations de compte sont gérées dans ton profil.")
+);
+$("privacySettingsBtn").addEventListener("click", () =>
+  toast("Les options de confidentialité seront ajoutées prochainement.")
+);
+$("notificationSettingsBtn").addEventListener("click", () =>
+  toast("Les paramètres de notification seront ajoutés prochainement.")
+);
+
+/* DEBOUA */
+
+function debouaAnswer(message) {
+  $("debouaAnswer").textContent = message;
+}
+
+$("helpBtn").addEventListener("click", () => showPage("debouaPage"));
+$("helpMenuBtn").addEventListener("click", () => showPage("debouaPage"));
+
+$("debouaProfileHelp").addEventListener("click", () =>
+  debouaAnswer("Ouvre Profil, puis Modifier mon profil. Tu peux changer ton pseudo, ton pays, ta biographie et ta photo.")
+);
+$("debouaChatHelp").addEventListener("click", () =>
+  debouaAnswer("Ouvre Membres, choisis une personne puis appuie sur Discuter pour commencer une conversation.")
+);
+$("debouaSecurityHelp").addEventListener("click", () =>
+  debouaAnswer("Garde ton mot de passe secret. Pour le modifier, ouvre Profil puis Changer mon mot de passe.")
+);
+
+/* PUBLICATIONS : MODULE EN ATTENTE DE CONFIGURATION */
+
+["createPostBtn","photoPostBtn","videoPostBtn","storyPostBtn"].forEach(id => {
+  $(id).addEventListener("click", () =>
+    toast("Le module publications et stories sera connecté après configuration Supabase.")
+  );
+});
+
+/* DÉCONNEXION */
+
+$("logoutBtn").addEventListener("click", async () => {
+  const { error } = await db.auth.signOut();
+  if (error) toast(error.message);
+});
+
+/* DÉMARRAGE */
+
+db.auth.onAuthStateChange((event, session) => {
+  setTimeout(() => onSession(session), 0);
+});
+
+db.auth.getSession().then(({ data, error }) => {
+  if (error) {
+    console.error(error);
+    toast("Erreur de vérification de session.");
+    return;
+  }
+  onSession(data.session);
+});
+
+})();
+</script>
+
 ‎
 ‎</div>
 ‎</body>
