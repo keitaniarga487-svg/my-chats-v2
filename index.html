@@ -598,8 +598,11 @@ input:focus,textarea:focus,select:focus{outline:3px solid rgba(22,119,223,.13)!i
   <h2>Mes contacts 👥</h2>
   <div class="panel">
     <h3>Retrouver un membre</h3>
-    <p>Recherche les membres déjà inscrits sur My Chats par leur nom d'utilisateur.</p>
-    <button type="button" onclick="showPage('community',null);document.getElementById('memberSearch').focus();">Rechercher un membre</button>
+    <p>Recherche directement les membres inscrits sur My Chats, puis ouvre une discussion.</p>
+    <input id="contactsMemberSearch" type="search" placeholder="Rechercher par nom d'utilisateur..." oninput="filtrerContactsMembres()" autocomplete="off">
+    <p id="contactsMembersStatus" class="small" aria-live="polite">Connecte-toi pour rechercher des membres.</p>
+    <div id="contactsMembersList"></div>
+    <button type="button" onclick="chargerContactsMembres()">Actualiser les membres</button>
   </div>
   <div class="panel">
     <h3>Importer depuis mon téléphone</h3>
@@ -1316,6 +1319,85 @@ async function importerContactsTelephone() {
     status.textContent = contacts.length + ' contact(s) choisi(s). Ils restent sur cet appareil et ne sont pas transmis à My Chats.';
   } catch (error) {
     status.textContent = error.name === 'AbortError' ? 'Sélection annulée. Aucun contact importé.' : 'Impossible d’ouvrir les contacts : ' + error.message;
+  }
+}
+
+async function chargerContactsMembres() {
+  const container = document.getElementById('contactsMembersList');
+  const status = document.getElementById('contactsMembersStatus');
+  if (!container || !status) return;
+
+  const { data: userData, error: userError } = await supabaseClient.auth.getUser();
+  if (userError || !userData.user) {
+    container.replaceChildren();
+    status.textContent = "Connecte-toi pour rechercher des membres.";
+    return;
+  }
+
+  status.textContent = "Chargement des membres...";
+  container.replaceChildren();
+
+  const { data, error } = await supabaseClient
+    .from('public_profiles')
+    .select('id, username, country, gender, bio, age')
+    .neq('id', userData.user.id)
+    .order('username');
+
+  if (error) {
+    status.textContent = "Impossible de charger les membres : " + error.message;
+    return;
+  }
+
+  if (!data || data.length === 0) {
+    status.textContent = "Aucun autre membre pour le moment.";
+    return;
+  }
+
+  data.forEach(member => {
+    const card = document.createElement('div');
+    card.className = 'message';
+    card.dataset.username = member.username || '';
+
+    const name = document.createElement('h3');
+    name.textContent = member.username || 'Membre My Chats';
+
+    const info = document.createElement('p');
+    info.textContent = (member.age ? member.age + " ans · " : "") +
+      (member.country || "Pays non renseigné") +
+      (member.gender ? " · " + member.gender : "");
+
+    const bio = document.createElement('p');
+    bio.textContent = member.bio || "Aucune biographie.";
+
+    const chatButton = document.createElement('button');
+    chatButton.type = 'button';
+    chatButton.textContent = 'Discuter 💬';
+    chatButton.addEventListener('click', () => ouvrirConversation(member.id));
+
+    card.append(name, info, bio, chatButton);
+    container.appendChild(card);
+  });
+
+  filtrerContactsMembres();
+}
+
+function filtrerContactsMembres() {
+  const input = document.getElementById('contactsMemberSearch');
+  const status = document.getElementById('contactsMembersStatus');
+  const cards = [...document.querySelectorAll('#contactsMembersList .message')];
+  const query = (input?.value || '').trim().toLocaleLowerCase('fr');
+  let visible = 0;
+
+  cards.forEach(card => {
+    const matches = !query || (card.dataset.username || '').toLocaleLowerCase('fr').includes(query);
+    card.hidden = !matches;
+    if (matches) visible++;
+  });
+
+  if (status && cards.length) {
+    status.textContent = query
+      ? visible + " membre(s) correspondant(s)."
+      : cards.length + " membre(s) disponible(s).";
   }
 }
 
