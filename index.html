@@ -1989,6 +1989,7 @@ function ouvrirEspaceChats(button){
       if (item.tagName === 'BUTTON') item.setAttribute('aria-current', item.getAttribute('data-page') === id ? 'page' : 'false');
     });
     if (id === 'community' && typeof window.chargerMembres === 'function') window.chargerMembres();
+    if (id === 'contacts' && typeof window.chargerContactsMembres === 'function') window.chargerContactsMembres();
     if (id === 'home' && typeof window.chargerFil === 'function') window.chargerFil();
     window.scrollTo(0, 0);
     return true;
