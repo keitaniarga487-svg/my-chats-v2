@@ -612,6 +612,7 @@ input:focus,textarea:focus,select:focus{outline:3px solid rgba(22,119,223,.13)!i
       <span>J’accepte que mon numéro vérifié soit utilisé pour permettre aux autres membres ayant également activé cette option de me retrouver dans leurs contacts. Je peux retirer mon accord à tout moment.</span>
     </label>
     <p id="contactsConsentStatus" class="small" aria-live="polite">Chargement de tes préférences...</p>
+    <p id="contactsPhoneStatus" class="small" aria-live="polite">La recherche nécessite un numéro confirmé par SMS.</p>
     <button type="button" onclick="importerContactsTelephone()">Choisir mes contacts</button>
     <button type="button" class="secondary-btn" onclick="rechercherContactsCorrespondants()">Rechercher les membres correspondants</button>
     <p id="contactsStatus" class="notice" aria-live="polite">Aucun contact sélectionné.</p>
@@ -1309,14 +1310,20 @@ async function chargerConsentementContacts() {
     status.textContent = 'Connecte-toi pour gérer cette autorisation.';
     return;
   }
+  const phoneStatus = document.getElementById('contactsPhoneStatus');
+  if (phoneStatus) {
+    phoneStatus.textContent = auth.user.phone_confirmed_at
+      ? 'Ton numéro de téléphone est confirmé par SMS.'
+      : 'Aucun numéro confirmé par SMS sur ce compte. La recherche par contacts sera disponible après vérification du téléphone.';
+  }
   const { data, error } = await supabaseClient
     .from('contact_discovery_settings')
     .select('discoverable')
     .eq('user_id', auth.user.id)
     .maybeSingle();
-  if (error || !data) {
+  if (error) {
     checkbox.disabled = true;
-    status.textContent = 'Préférence indisponible : ' + (error?.message || 'profil introuvable');
+    status.textContent = 'Préférence indisponible : ' + error.message;
     return;
   }
   checkbox.disabled = false;
