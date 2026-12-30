@@ -605,6 +605,17 @@ input:focus,textarea:focus,select:focus{outline:3px solid rgba(22,119,223,.13)!i
     <button type="button" onclick="chargerContactsMembres()">Actualiser les membres</button>
   </div>
   <div class="panel">
+    <h3>Vérifier mon numéro de téléphone</h3>
+    <p>Si ton compte My Chats a été créé par e-mail, tu peux associer un numéro et le confirmer par SMS. Cette vérification est nécessaire pour la recherche de contacts.</p>
+    <input id="contactPhoneNumber" type="tel" placeholder="+223XXXXXXXX" autocomplete="tel">
+    <button type="button" onclick="demanderVerificationTelephone()">Envoyer le code SMS</button>
+    <div id="phoneChangeVerification" class="hidden">
+      <input id="contactPhoneOtp" type="text" inputmode="numeric" autocomplete="one-time-code" maxlength="6" placeholder="Code SMS à 6 chiffres">
+      <button type="button" onclick="confirmerTelephoneCompte()">Confirmer mon numéro</button>
+    </div>
+    <p id="phoneChangeStatus" class="small" aria-live="polite">Le numéro reste privé et ne sera jamais affiché sur ton profil public.</p>
+  </div>
+  <div class="panel">
     <h3>Retrouver mes contacts du téléphone</h3>
     <p>Tu gardes le contrôle : My Chats n’ouvre ton répertoire qu’après ton clic. Les numéros sélectionnés sont transmis uniquement au contrôle de correspondance, ne sont pas enregistrés et ne sont jamais affichés aux autres membres.</p>
     <label style="display:flex;align-items:flex-start;gap:10px;line-height:1.45">
@@ -1298,6 +1309,55 @@ function filtrerMembres() {
 }
 
 let selectedPhoneContacts = [];
+
+async function demanderVerificationTelephone() {
+  const phone = document.getElementById('contactPhoneNumber').value.trim();
+  const status = document.getElementById('phoneChangeStatus');
+  const verification = document.getElementById('phoneChangeVerification');
+  if (!/^\\+[1-9]\\d{7,14}$/.test(phone)) {
+    status.textContent = 'Entre un numéro au format international, par exemple +223XXXXXXXX.';
+    return;
+  }
+  status.textContent = 'Demande de vérification en cours...';
+  const { data, error } = await supabaseClient.auth.updateUser({ phone });
+  if (error) {
+    status.textContent = 'Impossible de demander le code : ' + error.message;
+    return;
+  }
+  if (data?.user?.phone_confirmed_at) {
+    status.textContent = 'Le numéro est déjà confirmé sur ton compte.';
+    verification.classList.add('hidden');
+    await supabaseClient.auth.refreshSession();
+    await chargerConsentementContacts();
+    return;
+  }
+  verification.classList.remove('hidden');
+  status.textContent = 'Si la confirmation du téléphone est activée dans Supabase, un code SMS vient d’être envoyé. Entre-le ci-dessous.';
+}
+
+async function confirmerTelephoneCompte() {
+  const phone = document.getElementById('contactPhoneNumber').value.trim();
+  const token = document.getElementById('contactPhoneOtp').value.trim();
+  const status = document.getElementById('phoneChangeStatus');
+  if (!token) {
+    status.textContent = 'Entre le code SMS reçu.';
+    return;
+  }
+  const { data, error } = await supabaseClient.auth.verifyOtp({
+    phone,
+    token,
+    type: 'phone_change'
+  });
+  if (error) {
+    status.textContent = 'Confirmation impossible : ' + error.message;
+    return;
+  }
+  await supabaseClient.auth.refreshSession();
+  status.textContent = data?.user?.phone_confirmed_at
+    ? 'Numéro confirmé avec succès. La recherche par contacts est maintenant disponible. 💙'
+    : 'Le code a été accepté, mais le compte ne signale pas encore un numéro confirmé. Vérifie les paramètres de confirmation SMS dans Supabase.';
+  await chargerConsentementContacts();
+}
 
 async function chargerConsentementContacts() {
   const checkbox = document.getElementById('contactsDiscoveryOptIn');
