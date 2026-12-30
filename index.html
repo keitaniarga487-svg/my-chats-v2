@@ -605,12 +605,18 @@ input:focus,textarea:focus,select:focus{outline:3px solid rgba(22,119,223,.13)!i
     <button type="button" onclick="chargerContactsMembres()">Actualiser les membres</button>
   </div>
   <div class="panel">
-    <h3>Importer depuis mon téléphone</h3>
-    <p>L'accès au répertoire est demandé uniquement après ton action. Tu choisis les contacts à partager via le sélecteur sécurisé du téléphone.</p>
+    <h3>Retrouver mes contacts du téléphone</h3>
+    <p>Tu gardes le contrôle : My Chats n’ouvre ton répertoire qu’après ton clic. Les numéros sélectionnés sont transmis uniquement au contrôle de correspondance, ne sont pas enregistrés et ne sont jamais affichés aux autres membres.</p>
+    <label style="display:flex;align-items:flex-start;gap:10px;line-height:1.45">
+      <input id="contactsDiscoveryOptIn" type="checkbox" style="width:auto;flex:0 0 auto;margin-top:3px" onchange="enregistrerConsentementContacts()">
+      <span>J’accepte que mon numéro vérifié soit utilisé pour permettre aux autres membres ayant également activé cette option de me retrouver dans leurs contacts. Je peux retirer mon accord à tout moment.</span>
+    </label>
+    <p id="contactsConsentStatus" class="small" aria-live="polite">Chargement de tes préférences...</p>
     <button type="button" onclick="importerContactsTelephone()">Choisir mes contacts</button>
-    <p id="contactsStatus" class="notice" aria-live="polite">Aucun contact importé.</p>
+    <button type="button" class="secondary-btn" onclick="rechercherContactsCorrespondants()">Rechercher les membres correspondants</button>
+    <p id="contactsStatus" class="notice" aria-live="polite">Aucun contact sélectionné.</p>
     <div id="importedContactsList"></div>
-    <p class="small">Les contacts choisis restent sur cet appareil et ne sont pas envoyés ni enregistrés. La mise en correspondance automatique nécessite une fonction serveur sécurisée et un champ téléphone vérifié, pas encore présents dans la base consultée.</p>
+    <p class="small">La correspondance fonctionne uniquement entre numéros confirmés par SMS et membres ayant tous deux activé la découverte par contacts. Aucun numéro brut n’est enregistré dans la base.</p>
   </div>
 </section>
 
@@ -1290,6 +1296,62 @@ function filtrerMembres() {
   if (status) status.textContent = query ? [...cards].filter(card => !card.hidden).length + ' membre(s) correspondant(s).' : '';
 }
 
+let selectedPhoneContacts = [];
+
+async function chargerConsentementContacts() {
+  const checkbox = document.getElementById('contactsDiscoveryOptIn');
+  const status = document.getElementById('contactsConsentStatus');
+  if (!checkbox || !status) return;
+  const { data: auth, error: authError } = await supabaseClient.auth.getUser();
+  if (authError || !auth.user) {
+    checkbox.checked = false;
+    checkbox.disabled = true;
+    status.textContent = 'Connecte-toi pour gérer cette autorisation.';
+    return;
+  }
+  const { data, error } = await supabaseClient
+    .from('profiles')
+    .select('contact_discovery_opt_in')
+    .eq('id', auth.user.id)
+    .maybeSingle();
+  if (error || !data) {
+    checkbox.disabled = true;
+    status.textContent = 'Préférence indisponible : ' + (error?.message || 'profil introuvable');
+    return;
+  }
+  checkbox.disabled = false;
+  checkbox.checked = data.contact_discovery_opt_in === true;
+  status.textContent = checkbox.checked
+    ? 'Découverte par contacts activée. Tu peux retirer ton accord à tout moment.'
+    : 'Découverte par contacts désactivée.';
+}
+
+async function enregistrerConsentementContacts() {
+  const checkbox = document.getElementById('contactsDiscoveryOptIn');
+  const status = document.getElementById('contactsConsentStatus');
+  if (!checkbox || !status) return;
+  checkbox.disabled = true;
+  const { data: auth, error: authError } = await supabaseClient.auth.getUser();
+  if (authError || !auth.user) {
+    checkbox.checked = false;
+    status.textContent = 'Connecte-toi pour enregistrer ton choix.';
+    checkbox.disabled = false;
+    return;
+  }
+  const { error } = await supabaseClient.from('profiles')
+    .update({ contact_discovery_opt_in: checkbox.checked })
+    .eq('id', auth.user.id);
+  if (error) {
+    checkbox.checked = !checkbox.checked;
+    status.textContent = 'Enregistrement impossible : ' + error.message;
+  } else {
+    status.textContent = checkbox.checked
+      ? 'Ton accord est enregistré. Les membres ayant eux aussi donné leur accord pourront te retrouver.'
+      : 'Ton accord a été retiré. Tu ne seras plus proposé par recherche de contacts.';
+  }
+  checkbox.disabled = false;
+}
+
 async function importerContactsTelephone() {
   const status = document.getElementById('contactsStatus');
   const list = document.getElementById('importedContactsList');
@@ -1299,27 +1361,75 @@ async function importerContactsTelephone() {
     return;
   }
   try {
-    status.textContent = 'Choisis les contacts que tu souhaites partager avec cette page.';
+    status.textContent = 'Sélectionne les contacts que tu souhaites rechercher.';
     const contacts = await navigator.contacts.select(['name','tel'], {multiple:true});
+    selectedPhoneContacts = contacts || [];
     list.replaceChildren();
-    if (!contacts.length) {
+    if (!selectedPhoneContacts.length) {
       status.textContent = 'Aucun contact sélectionné.';
       return;
     }
-    contacts.forEach(contact => {
+    selectedPhoneContacts.forEach(contact => {
       const item = document.createElement('div');
       item.className = 'message';
       const name = document.createElement('strong');
       name.textContent = (contact.name || ['Contact sans nom'])[0];
       const number = document.createElement('p');
-      number.textContent = (contact.tel || []).join(' · ') || 'Aucun numéro fourni';
+      number.textContent = (contact.tel || []).length + ' numéro(s) sélectionné(s) — numéro masqué';
       item.append(name,number);
       list.append(item);
     });
-    status.textContent = contacts.length + ' contact(s) choisi(s). Ils restent sur cet appareil et ne sont pas transmis à My Chats.';
+    status.textContent = selectedPhoneContacts.length + ' contact(s) sélectionné(s) sur cet appareil. Aucun numéro n’a encore été transmis. Clique sur « Rechercher les membres correspondants » pour lancer la vérification.';
   } catch (error) {
     status.textContent = error.name === 'AbortError' ? 'Sélection annulée. Aucun contact importé.' : 'Impossible d’ouvrir les contacts : ' + error.message;
   }
+}
+
+async function rechercherContactsCorrespondants() {
+  const status = document.getElementById('contactsStatus');
+  const list = document.getElementById('importedContactsList');
+  const consent = document.getElementById('contactsDiscoveryOptIn');
+  if (!selectedPhoneContacts.length) {
+    status.textContent = 'Choisis d’abord les contacts à rechercher.';
+    return;
+  }
+  if (!consent?.checked) {
+    status.textContent = 'Active et enregistre d’abord ton accord de découverte par contacts.';
+    return;
+  }
+  const phones = [...new Set(selectedPhoneContacts.flatMap(c => c.tel || [])
+    .map(v => String(v).replace(/[\s().-]/g, '').trim())
+    .filter(v => /^\+[1-9]\d{7,14}$/.test(v)))].slice(0,500);
+  if (!phones.length) {
+    status.textContent = 'Aucun numéro au format international valide (+ indicatif pays) dans la sélection.';
+    return;
+  }
+  status.textContent = 'Recherche sécurisée en cours...';
+  const { data, error } = await supabaseClient.rpc('match_my_phone_contacts', { p_phones: phones });
+  if (error) {
+    status.textContent = 'Recherche impossible : ' + error.message;
+    return;
+  }
+  list.replaceChildren();
+  if (!data || !data.length) {
+    status.textContent = 'Aucun membre correspondant ayant activé la découverte par contacts et vérifié son numéro.';
+    return;
+  }
+  data.forEach(member => {
+    const item = document.createElement('div');
+    item.className = 'message';
+    const name = document.createElement('strong');
+    name.textContent = member.username || 'Membre My Chats';
+    const detail = document.createElement('p');
+    detail.textContent = member.country || 'Membre My Chats';
+    const open = document.createElement('button');
+    open.type = 'button';
+    open.textContent = 'Discuter 💬';
+    open.addEventListener('click', () => ouvrirConversation(member.id));
+    item.append(name,detail,open);
+    list.append(item);
+  });
+  status.textContent = data.length + ' membre(s) My Chats trouvé(s). Les numéros ne sont pas affichés.';
 }
 
 async function chargerContactsMembres() {
@@ -1922,7 +2032,7 @@ function showPage(id, button) {
   });
   window.scrollTo({ top: 0, behavior: 'smooth' });
   if (id === 'community') chargerMembres();
-  if (id === 'contacts') chargerContactsMembres();
+  if (id === 'contacts') { chargerContactsMembres(); chargerConsentementContacts(); }
   if (id === 'home') chargerFil();
 }
 
@@ -1989,7 +2099,7 @@ function ouvrirEspaceChats(button){
       if (item.tagName === 'BUTTON') item.setAttribute('aria-current', item.getAttribute('data-page') === id ? 'page' : 'false');
     });
     if (id === 'community' && typeof window.chargerMembres === 'function') window.chargerMembres();
-    if (id === 'contacts' && typeof window.chargerContactsMembres === 'function') window.chargerContactsMembres();
+    if (id === 'contacts') { if (typeof window.chargerContactsMembres === 'function') window.chargerContactsMembres(); if (typeof window.chargerConsentementContacts === 'function') window.chargerConsentementContacts(); }
     if (id === 'home' && typeof window.chargerFil === 'function') window.chargerFil();
     window.scrollTo(0, 0);
     return true;
