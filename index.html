@@ -1314,7 +1314,7 @@ async function demanderVerificationTelephone() {
   const phone = document.getElementById('contactPhoneNumber').value.trim();
   const status = document.getElementById('phoneChangeStatus');
   const verification = document.getElementById('phoneChangeVerification');
-  if (!/^\\+[1-9]\\d{7,14}$/.test(phone)) {
+  if (!/^\+[1-9]\d{7,14}$/.test(phone)) {
     status.textContent = 'Entre un numéro au format international, par exemple +223XXXXXXXX.';
     return;
   }
