@@ -1310,9 +1310,9 @@ async function chargerConsentementContacts() {
     return;
   }
   const { data, error } = await supabaseClient
-    .from('profiles')
-    .select('contact_discovery_opt_in')
-    .eq('id', auth.user.id)
+    .from('contact_discovery_settings')
+    .select('discoverable')
+    .eq('user_id', auth.user.id)
     .maybeSingle();
   if (error || !data) {
     checkbox.disabled = true;
@@ -1320,7 +1320,7 @@ async function chargerConsentementContacts() {
     return;
   }
   checkbox.disabled = false;
-  checkbox.checked = data.contact_discovery_opt_in === true;
+  checkbox.checked = data?.discoverable === true;
   status.textContent = checkbox.checked
     ? 'Découverte par contacts activée. Tu peux retirer ton accord à tout moment.'
     : 'Découverte par contacts désactivée.';
@@ -1338,9 +1338,8 @@ async function enregistrerConsentementContacts() {
     checkbox.disabled = false;
     return;
   }
-  const { error } = await supabaseClient.from('profiles')
-    .update({ contact_discovery_opt_in: checkbox.checked })
-    .eq('id', auth.user.id);
+  const { error } = await supabaseClient.from('contact_discovery_settings')
+    .upsert({ user_id: auth.user.id, discoverable: checkbox.checked }, { onConflict: 'user_id' });
   if (error) {
     checkbox.checked = !checkbox.checked;
     status.textContent = 'Enregistrement impossible : ' + error.message;
@@ -1588,7 +1587,7 @@ async function ouvrirConversation(memberId) {
   }
 
   const { data: member, error } = await supabaseClient
-    .from('profiles')
+    .from('public_profiles')
     .select('id, username')
     .eq('id', memberId)
     .single();
@@ -1863,7 +1862,7 @@ async function chargerFil() {
   }
 
   const authorIds = [...new Set(posts.map(p => p.author_id))];
-  const { data: profiles } = await supabaseClient.from('profiles')
+  const { data: profiles } = await supabaseClient.from('public_profiles')
     .select('id, username, avatar_url').in('id', authorIds);
   const profileMap = new Map((profiles || []).map(p => [p.id,p]));
 
@@ -1994,7 +1993,7 @@ async function chargerCommentaires(postId, container) {
   container.replaceChildren();
   if (!data || !data.length) { container.textContent = 'Aucun commentaire pour le moment.'; return; }
   const ids = [...new Set(data.map(c => c.author_id))];
-  const { data: profiles } = await supabaseClient.from('profiles')
+  const { data: profiles } = await supabaseClient.from('public_profiles')
     .select('id,username').in('id',ids);
   const names = new Map((profiles || []).map(p => [p.id,p.username]));
   data.forEach(comment => {
